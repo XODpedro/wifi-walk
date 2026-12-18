@@ -25,7 +25,16 @@ No app to install on the phone, no cloud, no accounts. Windows, macOS and Linux.
 
 ## Screenshots
 
-<!-- Screenshots go here: the desktop window with a finished walk, the phone page while measuring, and an exported PNG. -->
+<table>
+<tr>
+<td width="72%"><img src="docs/desktop.png" alt="Wi-Fi Walk heatmap of an apartment"></td>
+<td width="28%"><img src="docs/phone.png" alt="The phone page after a measurement"></td>
+</tr>
+<tr>
+<td align="center"><sub>The heatmap builds up as you walk (demo data)</sub></td>
+<td align="center"><sub>The phone, in the browser</sub></td>
+</tr>
+</table>
 
 ## Download
 
