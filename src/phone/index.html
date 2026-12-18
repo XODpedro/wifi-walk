@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d0e0e">
+<title>Wi-Fi Walk</title>
+<style>
+  :root { --bg:#0d0e0e; --s1:#131515; --s2:#191c1b; --s3:#1f2322; --ln:#232726; --ln2:#2c3130; --tx:#d3d8d6; --mu:#7b8381; --fa:#4b5250; --ok:#2f6b4a; --okt:#7fb595; --wa:#7a5d22; --wat:#c7a464; --ba:#7a2f2f; --bat:#cf8383; color-scheme: dark; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  [hidden] { display: none !important; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--tx); font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, sans-serif; -webkit-font-smoothing: antialiased; padding: max(14px, env(safe-area-inset-top)) 14px max(24px, env(safe-area-inset-bottom)); }
+  .wrap { max-width: 560px; margin: 0 auto; }
+  header { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  header svg { width: 28px; height: 28px; flex: none; }
+  header b { font-size: 17px; font-weight: 600; white-space: nowrap; }
+  .conn { margin-left: auto; display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--mu); max-width: 58%; }
+  .conn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--okt); flex: none; box-shadow: 0 0 0 3px #7fb59522; }
+  .conn.off .dot { background: var(--bat); box-shadow: 0 0 0 3px #cf838322; }
+  .walk { font-size: 13px; color: var(--mu); margin: 0 0 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .note { border: 1px solid var(--ln); border-left: 3px solid var(--wat); background: var(--s1); border-radius: 10px; padding: 9px 12px; font-size: 13px; color: var(--mu); margin: 0 0 10px; }
+  .note b { color: var(--wat); font-weight: 600; }
+
+  .view { position: relative; width: 100%; border-radius: 14px; overflow: hidden; background: #151817; border: 1px solid var(--ln2); touch-action: none; user-select: none; -webkit-user-select: none; }
+  .world { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+  .world canvas { display: block; width: 100%; height: 100%; }
+  .pt, .rt, .mk { position: absolute; transform: translate(-50%, -50%) scale(var(--inv, 1)); pointer-events: none; }
+  .pt { width: 14px; height: 14px; border-radius: 50%; border: 2.5px solid #0d0e0e; }
+  .rt { width: 24px; height: 24px; border-radius: 7px; background: #0d0e0e; border: 2px solid var(--okt); display: grid; place-items: center; }
+  .rt svg { width: 14px; height: 14px; }
+  .mk { width: 26px; height: 26px; }
+  .mk::before { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2.5px solid #fff; animation: pulse 1.6s ease-out infinite; }
+  .mk::after { content: ""; position: absolute; inset: 8px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px #0d0e0e; }
+  @keyframes pulse { 0% { transform: scale(.6); opacity: 1; } 100% { transform: scale(1.5); opacity: 0; } }
+  .zoom { position: absolute; z-index: 2; right: 8px; bottom: 8px; display: flex; gap: 6px; }
+  .zoom button { width: 42px; height: 42px; border-radius: 10px; border: 1px solid var(--ln2); background: #131515f0; color: var(--tx); font-size: 22px; line-height: 1; padding: 0 0 2px; display: grid; place-items: center; }
+  .nop { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; color: var(--mu); padding: 24px; font-size: 15px; }
+  .hint { font-size: 13.5px; color: var(--mu); margin: 8px 2px 12px; min-height: 1.4em; }
+  .hint b { color: var(--tx); font-weight: 600; }
+
+  .go { position: relative; overflow: hidden; width: 100%; min-height: 64px; border: 0; border-radius: 16px; background: var(--ok); color: #fff; font: inherit; font-size: 19px; font-weight: 600; cursor: pointer; }
+  .go:disabled { background: var(--s2); color: var(--fa); }
+  .go.run { background: var(--s2); color: var(--tx); }
+  .go .pg { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: #2f6b4a88; transition: width .25s linear; }
+  .go span { position: relative; }
+  .go small { display: block; position: relative; font-size: 13px; font-weight: 400; color: var(--mu); margin-top: 1px; }
+
+  .res { margin-top: 14px; border: 1px solid var(--ln); border-left: 4px solid var(--ok); background: var(--s1); border-radius: 14px; padding: 14px 16px; }
+  .res.warn { border-left-color: var(--wat); } .res.bad { border-left-color: var(--bat); }
+  .res .lbl { font-size: 12.5px; color: var(--mu); }
+  .res .grade { font-size: 28px; font-weight: 700; line-height: 1.15; margin: 2px 0 10px; color: var(--okt); }
+  .res.warn .grade { color: var(--wat); } .res.bad .grade { color: var(--bat); }
+  .nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .nums i { font-style: normal; }
+  .nums div { background: var(--bg); border-radius: 10px; padding: 8px 10px; }
+  .nums b { display: block; font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.15; white-space: nowrap; }
+  .nums b small { font-size: 12px; font-weight: 500; color: var(--mu); margin-left: 3px; }
+  .nums span { font-size: 12.5px; color: var(--mu); white-space: nowrap; }
+  .small { font-size: 13px; color: var(--mu); margin-top: 10px; font-variant-numeric: tabular-nums; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+  .btn { min-height: 50px; border: 1px solid var(--ln2); background: var(--s1); color: var(--tx); border-radius: 12px; font: inherit; font-size: 15px; cursor: pointer; }
+  .btn:active { background: var(--s2); }
+  .btn:disabled { color: var(--fa); }
+  .err { color: var(--bat); font-size: 14px; margin-top: 10px; }
+  .err:empty { display: none; }
+  footer { margin-top: 28px; font-size: 12px; color: var(--fa); text-align: center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <svg viewBox="0 0 28 28" fill="none"><rect width="28" height="28" rx="7.5" fill="#2f6b4a"/><path d="M6.5 11.5a10.6 10.6 0 0 1 15 0M9.2 14.3a6.8 6.8 0 0 1 9.6 0M11.9 17.1a3 3 0 0 1 4.2 0" stroke="#fff" stroke-width="2" stroke-linecap="round"/><circle cx="14" cy="20.4" r="1.3" fill="#fff"/></svg>
+    <b>Wi-Fi Walk</b>
+    <div class="conn" id="conn"><i class="dot"></i><span id="pcName">Connecting…</span></div>
+  </header>
+  <p class="walk" id="walkName"></p>
+  <div class="note" id="note" hidden></div>
+
+  <div class="view" id="view">
+    <div class="world" id="world"><canvas id="plan"></canvas><div id="dots"></div></div>
+    <div class="zoom" id="zoomBtns" hidden><button id="zOut" aria-label="Zoom out">−</button><button id="zIn" aria-label="Zoom in">+</button></div>
+    <div class="nop" id="nop">Waiting for a plan. Choose one in Wi-Fi Walk on your computer.</div>
+  </div>
+  <p class="hint" id="hint">Tap the plan where you are standing.</p>
+
+  <button class="go" id="go" disabled><i class="pg" id="pg"></i><span id="goTxt">Measure here</span><small id="goSub">Tap the plan first</small></button>
+  <p class="err" id="err"></p>
+
+  <div class="res" id="res" hidden>
+    <div class="lbl" id="resLbl">This spot</div>
+    <div class="grade" id="grade"></div>
+    <div class="nums">
+      <div><b><i id="rDown">–</i><small>Mb/s</small></b><span>Download</span></div>
+      <div><b><i id="rUp">–</i><small>Mb/s</small></b><span>Upload</span></div>
+      <div><b><i id="rPing">–</i><small>ms</small></b><span>Latency</span></div>
+    </div>
+    <div class="small" id="rMore"></div>
+    <div class="row">
+      <button class="btn" id="again">Measure again here</button>
+      <button class="btn" id="undo">Undo last point</button>
+    </div>
+  </div>
+
+  <footer>Measured between your phone and your computer. Nothing goes through the internet. Made by XODpedro</footer>
+</div>
+<script src="/walk.js"></script>
+<script>
+(() => {
+  'use strict';
+  const key = new URLSearchParams(location.search).get('k') || '';
+  const $ = (s) => document.getElementById(s);
+  const W = window.WW;
+  const H = { 'x-key': key };
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const now = () => performance.now();
+
+  let st = null, planKey, planImg = null, marker = null, busy = false;
+  const mine = [];            // ids of points measured from this phone, newest last
+  let last = null;            // { id, x, y } of the latest result
+
+  /* ---------- state from the computer ---------- */
+  async function poll() {
+    try {
+      const r = await fetch('/api/state', { headers: H, cache: 'no-store' });
+      if (!r.ok) throw 0;
+      st = await r.json();
+      $('conn').classList.remove('off'); $('pcName').textContent = st.name;
+      $('walkName').textContent = st.walk ? `${st.walk.name} · ${st.walk.points.length} ${st.walk.points.length === 1 ? 'point' : 'points'}` : '';
+      const n = $('note');
+      n.hidden = st.pcLink !== 'wifi' && st.pcLink !== 'hotspot';
+      n.innerHTML = st.pcLink === 'wifi' ? '<b>The computer is on Wi-Fi too.</b> Each result includes both links (phone to router, router to computer).'
+        : st.pcLink === 'hotspot' ? "<b>Hotspot mode.</b> You're mapping the computer's own Wi-Fi, not the router's." : '';
+      const k = st.plan ? st.plan.id + ':' + st.plan.rev : null;
+      if (k !== planKey) {
+        if (!st.plan || !planKey || planKey.split(':')[0] !== st.plan.id) { marker = null; last = null; mine.length = 0; $('res').hidden = true; }
+        planKey = k; await loadPlan();
+      }
+      drawDots(); updateGo();
+    } catch { $('conn').classList.add('off'); $('pcName').textContent = "Can't reach the computer"; }
+  }
+
+  async function loadPlan() {
+    planImg = null;
+    const p = st.plan;
+    $('nop').hidden = !!p; $('zoomBtns').hidden = !p;
+    if (!p) { $('view').style.height = '200px'; return; }
+    if (p.kind === 'image') {
+      const img = new Image();
+      await new Promise((r) => { img.onload = r; img.onerror = r; img.src = '/api/plan?k=' + encodeURIComponent(key) + '&v=' + p.rev; });
+      planImg = img.naturalWidth ? img : null;
+    }
+    layout(); resetView();
+  }
+
+  /* ---------- plan view: fit to width, pinch or buttons to zoom, tap to place ---------- */
+  const view = $('view'), world = $('world'), cv = $('plan');
+  let vw = 0, vh = 0, z = 1, tx = 0, ty = 0;
+
+  function layout() {
+    if (!st || !st.plan) return;
+    vw = view.clientWidth;
+    vh = Math.round(Math.min(vw / st.plan.aspect, window.innerHeight * 0.58));
+    view.style.height = vh + 'px';
+    // The plan at zoom 1 fills the width; when it's taller than the box you can pan.
+    const bw = vw, bh = Math.round(vw / st.plan.aspect);
+    world.style.width = bw + 'px'; world.style.height = bh + 'px';
+    const d = Math.min(3, (window.devicePixelRatio || 1) * 2);
+    cv.width = Math.min(2600, Math.round(bw * d)); cv.height = Math.round(cv.width / st.plan.aspect);
+    const ctx = cv.getContext('2d');
+    const p = st.plan;
+    if (p.kind === 'grid') W.drawGrid(ctx, { ...p, labels: [] }, cv.width, cv.height);
+    else if (planImg) { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height); ctx.drawImage(planImg, 0, 0, cv.width, cv.height); }
+    else { ctx.fillStyle = '#151817'; ctx.fillRect(0, 0, cv.width, cv.height); }
+    const fs = Math.max(12, Math.min(20, cv.width / 30));
+    ctx.font = `600 ${Math.round(fs)}px -apple-system, system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+    for (const l of p.labels || []) { ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(13,14,14,.8)'; ctx.strokeText(l.text, l.x * cv.width, l.y * cv.height); ctx.fillStyle = '#c4cbc8'; ctx.fillText(l.text, l.x * cv.width, l.y * cv.height); }
+    apply();
+  }
+  const bh = () => (st && st.plan ? vw / st.plan.aspect : vh);
+  function clampView() {
+    z = Math.max(1, Math.min(6, z));
+    const ww = vw * z, hh = bh() * z;
+    tx = ww <= vw ? (vw - ww) / 2 : Math.min(0, Math.max(vw - ww, tx));
+    ty = hh <= vh ? (vh - hh) / 2 : Math.min(0, Math.max(vh - hh, ty));
+  }
+  function apply() { clampView(); world.style.transform = `translate(${tx}px, ${ty}px) scale(${z})`; world.style.setProperty('--inv', 1 / z); }
+  function resetView() { z = 1; tx = 0; ty = 0; apply(); }
+  function zoomAt(f, cx, cy) { const wx = (cx - tx) / z, wy = (cy - ty) / z; z *= f; clampView(); tx = cx - wx * z; ty = cy - wy * z; apply(); }
+  $('zIn').onclick = (e) => { e.stopPropagation(); zoomAt(1.6, vw / 2, vh / 2); };
+  $('zOut').onclick = (e) => { e.stopPropagation(); zoomAt(1 / 1.6, vw / 2, vh / 2); };
+  window.addEventListener('resize', () => { const k = planKey; if (k) layout(); drawDots(); });
+
+  const ptrs = new Map();
+  let gest = null;
+  const rel = (e) => { const b = view.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top }; };
+  view.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('.zoom') || !st || !st.plan) return;
+    view.setPointerCapture(e.pointerId);
+    ptrs.set(e.pointerId, rel(e));
+    if (ptrs.size === 1) gest = { kind: 'tap', start: rel(e), t: Date.now(), tx, ty };
+    else if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; gest = { kind: 'pinch', d: Math.hypot(a.x - b.x, a.y - b.y), z, mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, tx, ty }; }
+  });
+  view.addEventListener('pointermove', (e) => {
+    if (!ptrs.has(e.pointerId) || !gest) return;
+    ptrs.set(e.pointerId, rel(e));
+    if (gest.kind === 'pinch' && ptrs.size >= 2) {
+      const [a, b] = [...ptrs.values()];
+      const d = Math.hypot(a.x - b.x, a.y - b.y), mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      const wx = (gest.mid.x - gest.tx) / gest.z, wy = (gest.mid.y - gest.ty) / gest.z;
+      z = Math.max(1, Math.min(6, gest.z * (d / (gest.d || 1))));
+      tx = mid.x - wx * z; ty = mid.y - wy * z; apply();
+      return;
+    }
+    const p = rel(e);
+    const dx = p.x - gest.start.x, dy = p.y - gest.start.y;
+    if (gest.kind === 'tap' && Math.hypot(dx, dy) > 10) gest.kind = 'pan';
+    if (gest.kind === 'pan') { tx = gest.tx + dx; ty = gest.ty + dy; apply(); }
+  });
+  const end = (e) => {
+    if (!ptrs.has(e.pointerId)) return;
+    const p = ptrs.get(e.pointerId);
+    ptrs.delete(e.pointerId);
+    if (gest && gest.kind === 'tap' && e.type === 'pointerup' && ptrs.size === 0 && Date.now() - gest.t < 700 && !busy) place(p.x, p.y);
+    if (ptrs.size === 0) gest = null;
+    else if (gest && gest.kind === 'pinch') { const [a] = [...ptrs.values()]; gest = { kind: 'pan', start: a, tx, ty, t: 0 }; }
+  };
+  view.addEventListener('pointerup', end); view.addEventListener('pointercancel', end);
+
+  function place(sx, sy) {
+    const x = (sx - tx) / z / vw, y = (sy - ty) / z / bh();
+    if (x < 0 || x > 1 || y < 0 || y > 1) return;
+    marker = { x, y };
+    if (navigator.vibrate) navigator.vibrate(10);
+    drawDots(); updateGo();
+  }
+
+  function drawDots() {
+    const el = $('dots');
+    if (!st || !st.plan) { el.innerHTML = ''; return; }
+    const W0 = vw, H0 = bh();
+    let h = '';
+    if (st.walk && st.walk.router) h += `<div class="rt" style="left:${st.walk.router.x * W0}px;top:${st.walk.router.y * H0}px"><svg viewBox="0 0 14 14" fill="none" stroke="#7fb595" stroke-width="1.6" stroke-linecap="round"><path d="M2 6.5a7 7 0 0 1 10 0M4.3 8.8a3.7 3.7 0 0 1 5.4 0"/><circle cx="7" cy="11" r=".8" fill="#7fb595"/></svg></div>`;
+    for (const p of (st.walk ? st.walk.points : [])) {
+      const g = W.grade(p);
+      h += `<div class="pt" style="left:${p.x * W0}px;top:${p.y * H0}px;background:${g.t == null ? '#4b5250' : W.cssAt(g.t)}"></div>`;
+    }
+    if (marker) h += `<div class="mk" style="left:${marker.x * W0}px;top:${marker.y * H0}px"></div>`;
+    el.innerHTML = h;
+  }
+
+  function updateGo() {
+    if (busy) return;
+    const ready = !!(st && st.plan && st.walk && marker);
+    $('go').disabled = !ready;
+    $('goTxt').textContent = 'Measure here';
+    $('goSub').textContent = !st || !st.plan ? 'Waiting for a plan' : marker ? 'Stand still for about 8 seconds' : 'Tap the plan first';
+    $('hint').innerHTML = !st || !st.plan ? '' : marker ? '<b>Spot marked.</b> Tap again to move it. Pinch or use + to zoom.' : 'Tap the plan where you are standing.';
+    $('again').disabled = !last; $('undo').disabled = !mine.length;
+  }
+
+  /* ---------- measuring ---------- */
+  function progress(f, txt, sub) { $('pg').style.width = (Math.max(0, Math.min(1, f)) * 100).toFixed(1) + '%'; if (txt != null) $('goTxt').textContent = txt; if (sub != null) $('goSub').textContent = sub; }
+  const busyStep = (step) => fetch('/api/busy', { method: 'POST', headers: { ...H, 'Content-Type': 'application/json' }, body: JSON.stringify({ step }) }).catch(() => {});
+
+  /** 20 round trips over a WebSocket (or plain requests if that fails). Over 1 s counts as lost. */
+  async function latency(onStep) {
+    const N = 20, TIMEOUT = 1000, rtts = [];
+    let ws = null;
+    try {
+      ws = new WebSocket(`ws://${location.host}/ws?k=${encodeURIComponent(key)}`);
+      await new Promise((res, rej) => { const t = setTimeout(() => rej(new Error('ws timeout')), 3000); ws.onopen = () => { clearTimeout(t); res(); }; ws.onerror = () => { clearTimeout(t); rej(new Error('ws')); }; });
+    } catch { try { ws && ws.close(); } catch {} ws = null; }
+    if (ws) {
+      const waiting = new Map();
+      ws.onmessage = (ev) => { const w = waiting.get(String(ev.data)); if (w) { waiting.delete(String(ev.data)); w(); } };
+      for (let i = 0; i < N; i++) {
+        const id = 'p' + i + '-' + Math.random().toString(36).slice(2, 8);
+        const t0 = now();
+        const ok = await new Promise((res) => { const t = setTimeout(() => { waiting.delete(id); res(false); }, TIMEOUT); waiting.set(id, () => { clearTimeout(t); res(true); }); try { ws.send(id); } catch { clearTimeout(t); res(false); } });
+        rtts.push(ok ? now() - t0 : NaN);
+        onStep((i + 1) / N, ok ? now() - t0 : null);
+        await sleep(40);
+      }
+      try { ws.close(); } catch {}
+    } else {
+      for (let i = 0; i < N; i++) {
+        const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), TIMEOUT), t0 = now();
+        let ok = false;
+        try { const r = await fetch('/api/ping?k=' + encodeURIComponent(key) + '&n=' + i + '-' + Math.random(), { cache: 'no-store', signal: ctl.signal }); await r.text(); ok = r.ok; } catch {}
+        clearTimeout(t);
+        rtts.push(ok ? now() - t0 : NaN);
+        onStep((i + 1) / N, ok ? now() - t0 : null);
+        await sleep(40);
+      }
+    }
+    return W.pingStats(rtts, N);
+  }
+
+  /** Read random bytes from the computer on 3 connections for ~3 s (after a short warm-up). */
+  async function download(onStep, secs = 3, warm = 0.3) {
+    const ctl = new AbortController();
+    let bytes = 0, counted = 0, tStart = null, tEnd = null;
+    const t0 = now();
+    const stop = t0 + (secs + warm) * 1000 + 1500; // hard stop if the first byte is slow
+    const worker = async (i) => {
+      const r = await fetch(`/api/down?k=${encodeURIComponent(key)}&n=${i}-${Math.random()}`, { cache: 'no-store', signal: ctl.signal });
+      if (!r.ok || !r.body) throw new Error('download');
+      const rd = r.body.getReader();
+      try {
+        for (;;) {
+          const { done, value } = await rd.read();
+          if (done) break;
+          const t = now();
+          if (tStart == null) tStart = t + warm * 1000;
+          bytes += value.length;
+          if (t >= tStart) counted += value.length;
+          if (t >= tStart + secs * 1000 || t > stop) { tEnd = tEnd || t; break; }
+        }
+      } finally { try { await rd.cancel(); } catch {} }
+    };
+    const tick = setInterval(() => { const t = now(); if (tStart != null && t > tStart) onStep(Math.min(1, (t - tStart) / (secs * 1000)), counted * 8 / ((t - tStart) / 1000) / 1e6); else onStep(0, null); }, 200);
+    try { await Promise.all([0, 1, 2].map((i) => worker(i).catch((e) => { if (e.name !== 'AbortError') throw e; }))); }
+    finally { clearInterval(tick); ctl.abort(); }
+    const el = ((tEnd || now()) - tStart) / 1000;
+    if (!(el > 0.2) || !counted) throw new Error('download');
+    return counted * 8 / el / 1e6;
+  }
+
+  let upBuf = null;
+  const blobs = new Map(); // Blob bodies upload far faster than typed arrays in Chromium and WebKit
+  const blobOf = (size) => { if (!blobs.has(size)) blobs.set(size, new Blob([upBuf.subarray(0, size)], { type: 'application/octet-stream' })); return blobs.get(size); };
+  function randomBytes(n) {
+    const b = new Uint8Array(n);
+    for (let i = 0; i < n; i += 65536) crypto.getRandomValues(b.subarray(i, Math.min(n, i + 65536)));
+    return b;
+  }
+  /** POST random bytes in a row on 2 connections for ~3 s; chunks grow on fast links. */
+  async function upload(onStep, secs = 3) {
+    if (!upBuf) upBuf = randomBytes(4 * 1024 * 1024);
+    let total = 0;
+    const t0 = now(), until = t0 + secs * 1000;
+    const tick = setInterval(() => { const t = now(); onStep(Math.min(1, (t - t0) / (secs * 1000)), total * 8 / ((t - t0) / 1000) / 1e6); }, 200);
+    const worker = async () => {
+      let size = 256 * 1024;
+      while (now() < until) {
+        const a = now();
+        const r = await fetch(`/api/up?k=${encodeURIComponent(key)}`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: blobOf(size), cache: 'no-store' });
+        const j = await r.json();
+        if (!r.ok) throw new Error('upload');
+        total += j.bytes;
+        const took = now() - a;
+        if (took < 250 && size < upBuf.length) size *= 2;
+        else if (took > 1200 && size > 64 * 1024) size /= 2;
+      }
+    };
+    try { await Promise.all([worker(), worker()]); } finally { clearInterval(tick); }
+    const el = (now() - t0) / 1000;
+    return total * 8 / el / 1e6;
+  }
+
+  async function measure(replace) {
+    if (busy || !marker || !st || !st.walk) return;
+    busy = true;
+    const pos = replace && last ? { x: last.x, y: last.y } : { ...marker };
+    $('err').textContent = ''; $('go').disabled = true; $('go').classList.add('run'); $('again').disabled = $('undo').disabled = true;
+    const show = (f, txt, sub) => progress(f, txt, sub);
+    try {
+      busyStep('latency');
+      show(0, 'Latency…', 'Round trips to the computer');
+      const p = await latency((f, ms) => show(f * 0.2, ms != null ? `Latency ${Math.round(ms)} ms` : 'Latency…', null));
+      busyStep('download');
+      show(0.2, 'Download…', 'Receiving from the computer');
+      const down = await download((f, mbps) => show(0.2 + f * 0.4, mbps != null ? `Download ${W.fmt('down', mbps)} Mb/s` : 'Download…', null));
+      busyStep('upload');
+      show(0.6, 'Upload…', 'Sending to the computer');
+      const up = await upload((f, mbps) => show(0.6 + f * 0.38, `Upload ${W.fmt('up', mbps)} Mb/s`, null));
+      show(0.99, 'Saving…', '');
+      const body = { x: pos.x, y: pos.y, ping: p.ping, jitter: p.jitter, loss: p.loss, samples: p.samples, down, up, replace: replace && last ? last.id : null };
+      const r = await fetch('/api/result', { method: 'POST', headers: { ...H, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      if (!r.ok) throw new Error('save');
+      const { id } = await r.json();
+      if (replace && last) { const i = mine.indexOf(last.id); if (i >= 0) mine.splice(i, 1); }
+      mine.push(id);
+      last = { id, x: pos.x, y: pos.y };
+      showResult({ ...body, id });
+      if (navigator.vibrate) navigator.vibrate([20, 60, 20]);
+    } catch (e) {
+      busyStep(null);
+      $('err').textContent = "The measurement didn't finish. Check your phone is still on the same Wi-Fi as the computer, then try again.";
+    } finally {
+      busy = false; $('go').classList.remove('run'); progress(0);
+      updateGo(); poll();
+    }
+  }
+
+  function showResult(r) {
+    const g = W.grade(r);
+    $('res').hidden = false;
+    $('res').className = 'res ' + (g.cls === 'ok' ? '' : g.cls);
+    $('grade').textContent = g.word;
+    $('rDown').textContent = W.fmt('down', r.down); $('rUp').textContent = W.fmt('up', r.up); $('rPing').textContent = W.fmt('ping', r.ping);
+    $('rMore').textContent = `Jitter ${W.fmt('ping', r.jitter)} ms · Loss ${W.fmt('loss', r.loss)}% (${r.samples} round trips)`;
+    $('resLbl').textContent = 'This spot · saved on the computer';
+  }
+
+  $('go').onclick = () => measure(false);
+  $('again').onclick = () => { if (last) { marker = { x: last.x, y: last.y }; drawDots(); measure(true); } };
+  $('undo').onclick = async () => {
+    const id = mine.pop(); if (!id) return;
+    await fetch('/api/undo', { method: 'POST', headers: { ...H, 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) }).catch(() => {});
+    if (last && last.id === id) { last = null; $('res').hidden = true; }
+    updateGo(); poll();
+  };
+
+  poll(); setInterval(() => { if (!busy) poll(); }, 2000);
+})();
+</script>
+</body>
+</html>

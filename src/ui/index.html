@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'">
+<title>Wi-Fi Walk</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="bar">
+    <div class="brand">
+      <svg viewBox="0 0 20 20"><path d="M2.5 8a10.6 10.6 0 0 1 15 0M5.2 10.8a6.8 6.8 0 0 1 9.6 0M7.9 13.6a3 3 0 0 1 4.2 0"/><circle cx="10" cy="16.4" r=".9" fill="currentColor"/></svg>
+      Wi-Fi Walk
+    </div>
+    <div class="phonepill" id="phonePill"><i></i><span id="phoneTxt">No phone yet</span></div>
+  </header>
+
+  <main>
+    <section class="stage" id="stage">
+      <canvas id="cv"></canvas>
+      <div class="tools" id="tools" hidden>
+        <button class="tool" id="tRouter" title="Click on the plan where your router is"><svg viewBox="0 0 20 20"><rect x="3" y="11" width="14" height="5" rx="1.5"/><path d="M6 11V7M14 11V7M7 13.5h.01M10 13.5h.01"/></svg>Mark router</button>
+        <button class="tool" id="tLabel" title="Click on the plan to name a room"><svg viewBox="0 0 20 20"><path d="M4 15.5h12M6.5 12.5 10 4l3.5 8.5M7.8 9.5h4.4"/></svg>Room label</button>
+        <span class="hint" id="toolHint"></span>
+      </div>
+      <div class="legend" id="legend" hidden>
+        <span class="lt" id="lgTitle"></span>
+        <div class="lbar"></div>
+        <div class="lnum"><span id="lgBad"></span><span id="lgMid"></span><span id="lgGood"></span></div>
+      </div>
+      <div class="tip" id="tip" hidden></div>
+      <form class="labelin" id="labelIn" hidden><input id="labelTxt" maxlength="40" placeholder="Room name" autocomplete="off" spellcheck="false"></form>
+
+      <div class="empty" id="empty" hidden>
+        <h1>Map your Wi-Fi, room by room</h1>
+        <p class="muted">Walk around with your phone. At each spot, tap where you are and Wi-Fi Walk measures the real connection there. No app to install on the phone.</p>
+        <ol class="steps3">
+          <li><b>1</b><div><strong>Choose a plan</strong><span>A photo or drawing of your floor plan, or a quick grid in meters.</span></div></li>
+          <li><b>2</b><div><strong>Scan the QR code</strong><span>With your phone camera. The page opens in the browser.</span></div></li>
+          <li><b>3</b><div><strong>Walk and tap</strong><span>Tap where you are on the plan and press Measure here. Each result shows up here right away.</span></div></li>
+        </ol>
+        <div class="acts">
+          <button class="btn go" id="ePick">Load a floor plan image</button>
+          <button class="btn" id="eGrid">Quick grid plan</button>
+        </div>
+        <p class="fa small">Best results: plug this computer into the router with a cable, so only your phone's Wi-Fi is measured.</p>
+      </div>
+    </section>
+
+    <aside class="side">
+      <div class="walkhead" id="walkHead" hidden>
+        <input id="walkName" maxlength="60" spellcheck="false" title="Rename this walk">
+        <div class="sub"><span id="walkSub" class="muted"></span><button class="link" id="newWalk" title="Start a new walk on the same plan">New walk</button></div>
+      </div>
+
+      <h2>Phone</h2>
+      <div id="normBox">
+        <div class="qr" id="qr"></div>
+        <p class="qrtip">Scan with your phone camera. Your phone must be on the Wi-Fi you want to map.</p>
+        <div class="url" id="url"></div>
+        <div class="fw" id="fw" hidden><span class="muted">Phone can't connect?</span> <button class="link" id="fwBtn">Allow Wi-Fi Walk in Windows Firewall</button><span class="fwmsg" id="fwMsg"></span></div>
+        <p class="iso" id="isoTxt">Still nothing? Some routers keep Wi-Fi devices apart (client isolation). Turn it off in the router, or connect this computer to the router by cable.</p>
+        <div class="hsoffer" id="hsOffer" hidden>
+          <p class="iso">Still nothing? Your router may keep Wi-Fi devices apart. This computer can make its own Wi-Fi for your phone instead. Note: then you map this computer's Wi-Fi, not the router's.</p>
+          <button class="btn" id="hsOn">Use this PC's own Wi-Fi</button>
+          <span class="fwmsg" id="hsMsg"></span>
+        </div>
+      </div>
+      <div id="hsBox" hidden>
+        <div class="step"><b>1</b><span>Join this PC's Wi-Fi</span></div>
+        <div class="qr small" id="hsQr"></div>
+        <dl class="wifi"><dt>Network</dt><dd id="hsSsid"></dd><dt>Password</dt><dd id="hsPass"></dd></dl>
+        <div class="step"><b>2</b><span>Then open Wi-Fi Walk</span></div>
+        <div class="qr small" id="hsUrlQr"></div>
+        <div class="url" id="hsUrl"></div>
+        <button class="btn hsoff" id="hsOff">Stop sharing Wi-Fi</button>
+      </div>
+      <div class="note" id="linkNote" hidden></div>
+
+      <div id="walkBox" hidden>
+        <h2 class="gap">Show</h2>
+        <div class="seg" id="metric">
+          <button data-m="down" class="on">Download</button><button data-m="up">Upload</button><button data-m="ping">Latency</button><button data-m="loss">Loss</button>
+        </div>
+        <div class="head gap"><h2>Points</h2><span class="muted small" id="ptCount"></span></div>
+        <ul class="points" id="points"></ul>
+        <div class="exp">
+          <button class="btn" id="expPng">Export PNG</button>
+          <button class="btn" id="expCsv">Export CSV</button>
+        </div>
+        <p class="fwmsg" id="expMsg"></p>
+      </div>
+
+      <div class="head gap"><h2>Saved walks</h2><button class="link" id="newPlan" title="Start over with another plan">New plan</button></div>
+      <ul class="walks" id="walks"></ul>
+    </aside>
+  </main>
+
+  <footer class="foot">
+    <span class="muted" id="footL">Walks are saved on this computer only.</span>
+    <span class="sp"></span>
+    <span class="fa">Made by XODpedro</span>
+    <span class="fa" id="ver"></span>
+  </footer>
+
+  <div class="modal" id="gridBox" hidden>
+    <form class="card" id="gridForm">
+      <b>Quick grid plan</b>
+      <p class="muted small">A blank grid in meters. Measure roughly how big your home is; you can name the rooms on the plan afterwards.</p>
+      <div class="dims">
+        <label>Width<span><input id="gW" type="number" min="2" max="200" value="12"> m</span></label>
+        <label>Depth<span><input id="gH" type="number" min="2" max="200" value="8"> m</span></label>
+      </div>
+      <label class="nm">Name<input id="gName" maxlength="60" placeholder="Home" autocomplete="off" spellcheck="false"></label>
+      <div class="acts"><button type="button" class="btn" id="gNo">Cancel</button><button class="btn go">Create</button></div>
+    </form>
+  </div>
+
+  <div class="modal" id="planBox" hidden>
+    <div class="card">
+      <b>New plan</b>
+      <p class="muted small">Your current walks stay saved. Pick a floor plan for the next walk.</p>
+      <div class="acts col">
+        <button class="btn go" id="pPick">Load a floor plan image</button>
+        <button class="btn" id="pGrid">Quick grid plan</button>
+        <button class="btn" id="pNo">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="../shared/walk.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
